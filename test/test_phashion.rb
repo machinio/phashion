@@ -228,7 +228,93 @@ class TestPhashion < Minitest::Test
     assert_duplicate_with_module_method(jpg, jpg_x)
   end
 
+  def test_fingerprint_raises_for_jpeg_without_image_data
+    with_jpeg_without_image_data do |image|
+      assert_raises(RuntimeError) { image.fingerprint }
+    end
+  end
+
+  def test_fingerprint_raises_for_bmp_with_invalid_dimensions
+    header = ['BM', 54, 0, 54, 40, 240, 0x7FFFFFFF, 1, 24, 0, 0, 0, 0, 0, 0].pack('a2VVVVVVvvVVVVVV')
+
+    Tempfile.open(['oversized', '.bmp']) do |file|
+      file.binmode
+      file.write(header)
+      file.flush
+
+      assert_raises(RuntimeError) { Phashion::Image.new(file.path).fingerprint }
+    end
+  end
+
+  def test_fingerprint_raises_for_jpeg_with_huge_dimensions
+    jpeg = File.binread(File.dirname(__FILE__) + '/jpg/Broccoli_Super_Food.jpg')
+    sof = jpeg.index("\xFF\xC0".b) || jpeg.index("\xFF\xC2".b)
+    jpeg[sof + 5, 4] = [65_500, 65_500].pack('nn')
+
+    Tempfile.open(['huge', '.jpg']) do |file|
+      file.binmode
+      file.write(jpeg)
+      file.flush
+
+      assert_raises(RuntimeError) { Phashion::Image.new(file.path).fingerprint }
+    end
+  end
+
+  def test_mh_fingerprint_raises_for_jpeg_without_image_data
+    with_jpeg_without_image_data do |image|
+      assert_raises(RuntimeError) { image.mh_fingerprint }
+    end
+  end
+
+  def test_texthash_raises_for_missing_file
+    assert_raises(RuntimeError) { Phashion.texthash_for('/missing/file.txt') }
+  end
+
+  def test_fingerprint_survives_finished_child_processes
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'image.tif')
+      assert system('convert', File.dirname(__FILE__) + '/jpg/Broccoli_Super_Food.jpg', path)
+      expected = Phashion::Image.new(path).fingerprint
+      running = true
+      spawner = Thread.new { Process.wait(spawn('true')) while running }
+
+      begin
+        10.times { assert_equal expected, Phashion::Image.new(path).fingerprint }
+      ensure
+        running = false
+        spawner.join
+      end
+    end
+  end
+
+  def test_fingerprint_does_not_leak_on_truncated_png
+    skip unless File.exist?('/proc/self/status')
+
+    path = File.dirname(__FILE__) + '/png/truncated.png'
+    5.times { assert_raises(RuntimeError) { Phashion::Image.new(path).fingerprint } }
+    before = resident_memory_kb
+    100.times { assert_raises(RuntimeError) { Phashion::Image.new(path).fingerprint } }
+
+    assert_operator resident_memory_kb - before, :<, 20_000
+  end
+
   private
+
+  def with_jpeg_without_image_data
+    jpeg = File.binread(File.dirname(__FILE__) + '/jpg/Broccoli_Super_Food.jpg')
+
+    Tempfile.open(['no_image_data', '.jpg']) do |file|
+      file.binmode
+      file.write(jpeg[0...jpeg.index("\xFF\xDA".b)] + "\xFF\xD9".b)
+      file.flush
+
+      yield Phashion::Image.new(file.path)
+    end
+  end
+
+  def resident_memory_kb
+    File.read('/proc/self/status')[/VmRSS:\s+(\d+)/, 1].to_i
+  end
 
   def assert_duplicate(a, b)
     assert a.duplicate?(b), "#{a.filename} not dupe of #{b.filename}"
