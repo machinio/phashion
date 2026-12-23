@@ -46264,6 +46264,26 @@ namespace cimg_library_suffixed {
         nb_colors = header[0x2E] + (header[0x2F]<<8) + (header[0x30]<<16) + (header[0x31]<<24),
         bpp = header[0x1C] + (header[0x1D]<<8);
 
+      const bool is_supported = header_size>=40 &&
+        (bpp==1 || bpp==4 || bpp==8 || bpp==16 || bpp==24 || bpp==32);
+      if (!is_supported) {
+        if (!file) {
+          cimg::fclose(nfile);
+          return load_other(filename);
+        }
+        throw CImgIOException(_cimg_instance
+                              "load_bmp(): Unsupported header in file '(FILE*)'.",
+                              cimg_instance);
+      }
+      const longT abs_dy = cimg::abs((longT)dy);
+      if (dx<=0 || !abs_dy || abs_dy>(longT)0x7FFFFFFF/4/dx || nb_colors<0) {
+        if (!file) cimg::fclose(nfile);
+        throw CImgIOException(_cimg_instance
+                              "load_bmp(): Invalid dimensions (%d,%d) in file '%s'.",
+                              cimg_instance,
+                              dx,dy,filename?filename:"(FILE*)");
+      }
+
       if (!file_size || file_size==offset) {
         cimg::fseek(nfile,0,SEEK_END);
         file_size = (int)cimg::ftell(nfile);
@@ -46272,23 +46292,28 @@ namespace cimg_library_suffixed {
       if (header_size>40) cimg::fseek(nfile,header_size - 40,SEEK_CUR);
 
       const int
-        dx_bytes = (bpp==1)?(dx/8 + (dx%8?1:0)):((bpp==4)?(dx/2 + (dx%2)):(dx*bpp/8)),
+        dx_bytes = (bpp==1)?(dx/8 + (dx%8?1:0)):((bpp==4)?(dx/2 + (dx%2)):(int)((longT)dx*bpp/8)),
         align_bytes = (4 - dx_bytes%4)%4;
       const longT
         cimg_iobuffer = (longT)24*1024*1024,
-        buf_size = std::min((longT)cimg::abs(dy)*(dx_bytes + align_bytes),(longT)file_size - offset);
+        full_size = abs_dy*(dx_bytes + align_bytes),
+        data_size = (longT)file_size - offset,
+        buf_size = data_size>0?std::min(full_size,data_size):full_size;
 
       CImg<intT> colormap;
       if (bpp<16) { if (!nb_colors) nb_colors = 1<<bpp; } else nb_colors = 0;
-      if (nb_colors) { colormap.assign(nb_colors); cimg::fread(colormap._data,nb_colors,nfile); }
-      const int xoffset = offset - 14 - header_size - 4*nb_colors;
-      if (xoffset>0) cimg::fseek(nfile,xoffset,SEEK_CUR);
+      if (nb_colors) { colormap.assign(256,1,1,1,0); cimg::fread(colormap._data,std::min(nb_colors,256),nfile); }
+      if (nb_colors>256) cimg::fseek(nfile,4*((long)nb_colors - 256),SEEK_CUR);
+      const longT xoffset = (longT)offset - 14 - header_size - (longT)4*nb_colors;
+      if (xoffset>0) cimg::fseek(nfile,(long)xoffset,SEEK_CUR);
 
       CImg<ucharT> buffer;
-      if (buf_size<cimg_iobuffer) {
-        buffer.assign(cimg::abs(dy)*(dx_bytes + align_bytes),1,1,1,0);
-        cimg::fread(buffer._data,buf_size,nfile);
-      } else buffer.assign(dx_bytes + align_bytes);
+      try {
+        if (buf_size<cimg_iobuffer) {
+          buffer.assign((unsigned int)full_size,1,1,1,0);
+          cimg::fread(buffer._data,buf_size,nfile);
+        } else buffer.assign(dx_bytes + align_bytes);
+      } catch (...) { if (!file) cimg::fclose(nfile); throw; }
       unsigned char *ptrs = buffer;
 
       // Decompress buffer (if necessary)
@@ -46304,7 +46329,8 @@ namespace cimg_library_suffixed {
       }
 
       // Read pixel data
-      assign(dx,cimg::abs(dy),1,3);
+      try { assign(dx,cimg::abs(dy),1,3); }
+      catch (...) { if (!file) cimg::fclose(nfile); throw; }
       switch (bpp) {
       case 1 : { // Monochrome
         for (int y = height() - 1; y>=0; --y) {
@@ -46631,6 +46657,13 @@ namespace cimg_library_suffixed {
       return CImg<T>().load_png(file,bits_per_pixel);
     }
 
+#ifdef cimg_use_png
+    static void _free_png_rows(png_bytep *const rows, const png_uint_32 nb_rows) {
+      for (png_uint_32 n = 0; n<nb_rows; ++n) delete[] rows[n];
+      delete[] rows;
+    }
+#endif
+
     // (Note: Most of this function has been written by Eric Fausett)
     CImg<T>& _load_png(std::FILE *const file, const char *const filename, unsigned int *const bits_per_pixel) {
       if (!file && !filename)
@@ -46692,9 +46725,12 @@ namespace cimg_library_suffixed {
       }
 
       // Error handling callback for png file reading
+      png_bytep *volatile imgData = 0;
+      volatile png_uint_32 nb_rows = 0;
       if (setjmp(png_jmpbuf(png_ptr))) {
         if (!file) cimg::fclose((std::FILE*)nfile);
-        png_destroy_read_struct(&png_ptr, &end_info, (png_infopp)0);
+        _free_png_rows(imgData,nb_rows);
+        png_destroy_read_struct(&png_ptr, &info_ptr, &end_info);
         throw CImgIOException(_cimg_instance
                               "load_png(): Encountered unknown fatal error in libpng for file '%s'.",
                               cimg_instance,
@@ -46746,15 +46782,26 @@ namespace cimg_library_suffixed {
       const int byte_depth = bit_depth>>3;
 
       // Allocate Memory for Image Read
-      png_bytep *const imgData = new png_bytep[H];
-      for (unsigned int row = 0; row<H; ++row) imgData[row] = new png_byte[(size_t)byte_depth*4*W];
+      try {
+        imgData = new png_bytep[H];
+        for (unsigned int row = 0; row<H; ++row) {
+          imgData[row] = new png_byte[(size_t)byte_depth*4*W];
+          nb_rows = row + 1;
+        }
+      } catch (...) {
+        if (!file) cimg::fclose(nfile);
+        _free_png_rows(imgData,nb_rows);
+        png_destroy_read_struct(&png_ptr,&info_ptr,&end_info);
+        throw;
+      }
       png_read_image(png_ptr,imgData);
       png_read_end(png_ptr,end_info);
 
       // Read pixel data
       if (color_type!=PNG_COLOR_TYPE_RGB && color_type!=PNG_COLOR_TYPE_RGB_ALPHA) {
         if (!file) cimg::fclose(nfile);
-        png_destroy_read_struct(&png_ptr,&end_info,(png_infopp)0);
+        _free_png_rows(imgData,nb_rows);
+        png_destroy_read_struct(&png_ptr,&info_ptr,&end_info);
         throw CImgIOException(_cimg_instance
                               "load_png(): Invalid color coding type %u in file '%s'.",
                               cimg_instance,
@@ -46762,7 +46809,12 @@ namespace cimg_library_suffixed {
       }
       const bool is_alpha = (color_type==PNG_COLOR_TYPE_RGBA);
       try { assign(W,H,1,(is_gray?1:3) + (is_alpha?1:0)); }
-      catch (...) { if (!file) cimg::fclose(nfile); throw; }
+      catch (...) {
+        if (!file) cimg::fclose(nfile);
+        _free_png_rows(imgData,nb_rows);
+        png_destroy_read_struct(&png_ptr,&info_ptr,&end_info);
+        throw;
+      }
       T
         *ptr_r = data(0,0,0,0),
         *ptr_g = is_gray?0:data(0,0,0,1),

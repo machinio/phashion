@@ -1,5 +1,7 @@
 #include "ruby.h"
 #include "pHash.h"
+#include <signal.h>
+#include <pthread.h>
 #ifdef HAVE_RUBY_THREAD_H
 #include <ruby/thread.h>
 #else
@@ -20,9 +22,21 @@ struct nogvl_hash_args {
 };
 
 static void * nogvl_hash(struct nogvl_hash_args * args) {
-  ulong64 hash;
+  ulong64 hash = 0;
+  sigset_t blocked, previous;
 
-  args->retval = ph_dct_imagehash(args->filename, hash);
+  sigemptyset(&blocked);
+  sigaddset(&blocked, SIGCHLD);
+  sigaddset(&blocked, SIGVTALRM);
+  pthread_sigmask(SIG_BLOCK, &blocked, &previous);
+
+  try {
+    args->retval = ph_dct_imagehash(args->filename, hash);
+  } catch (...) {
+    args->retval = -1;
+  }
+
+  pthread_sigmask(SIG_SETMASK, &previous, NULL);
   args->hash = hash;
 
   return NULL;
@@ -36,7 +50,7 @@ static VALUE image_hash_for(VALUE self, VALUE _filename) {
     args.retval = -1;
 
     rb_thread_call_without_gvl((void *(*)(void *))nogvl_hash,
-        (void *)&args, RUBY_UBF_PROCESS, 0);
+        (void *)&args, NULL, NULL);
 
     if (-1 == args.retval) {
       rb_raise(rb_eRuntimeError, "Unknown pHash error");
@@ -80,13 +94,23 @@ static VALUE hamming_distance2(VALUE self, VALUE a, VALUE b) {
 }
 
 static VALUE mh_hash_for(VALUE self, VALUE filename, VALUE alpha, VALUE lvl) {
-	uint8_t* result;
-	int n;
+	uint8_t* result = NULL;
+	int n = 0;
 	VALUE array;
-	result = ph_mh_imagehash(StringValuePtr(filename),
-			n,
-			NUM2DBL(alpha),
-			NUM2DBL(lvl));
+	const char *path = StringValuePtr(filename);
+	double alpha_value = NUM2DBL(alpha);
+	double lvl_value = NUM2DBL(lvl);
+
+	try {
+		result = ph_mh_imagehash(path, n, alpha_value, lvl_value);
+	} catch (...) {
+		result = NULL;
+	}
+
+	if (!result) {
+		rb_raise(rb_eRuntimeError, "Unknown pHash error");
+	}
+
 	array = rb_ary_new2(n);
 
 	for(int i = 0; i < n; i++) {

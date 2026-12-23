@@ -228,7 +228,81 @@ class TestPhashion < Minitest::Test
     assert_duplicate_with_module_method(jpg, jpg_x)
   end
 
+  def test_fingerprint_raises_for_jpeg_without_image_data
+    with_jpeg_without_image_data do |image|
+      assert_raises(RuntimeError) { image.fingerprint }
+    end
+  end
+
+  def test_fingerprint_reads_bmp_with_wrong_file_size
+    pixels = (0...64 * 64 * 3).map { |i| (i * i / 7) % 256 }.pack('C*')
+
+    fingerprints = [54 + pixels.bytesize + 500_000, 0xEC000000].map do |file_size|
+      header = ['BM', file_size, 0, 54, 40, 64, 64, 1, 24, 0, 0, 0, 0, 0, 0].pack('a2VVVVVVvvVVVVVV')
+
+      Tempfile.open(['image', '.bmp']) do |file|
+        file.binmode
+        file.write(header + pixels + "\xFF".b * 500_000)
+        file.flush
+
+        Phashion::Image.new(file.path).fingerprint
+      end
+    end
+
+    assert_equal fingerprints.first, fingerprints.last
+  end
+
+  def test_mh_fingerprint_raises_for_jpeg_without_image_data
+    with_jpeg_without_image_data do |image|
+      assert_raises(RuntimeError) { image.mh_fingerprint }
+    end
+  end
+
+  def test_fingerprint_survives_finished_child_processes
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'image.tif')
+      assert system('convert', File.dirname(__FILE__) + '/jpg/Broccoli_Super_Food.jpg', path)
+      expected = Phashion::Image.new(path).fingerprint
+      running = true
+      spawner = Thread.new { Process.wait(spawn('true')) while running }
+
+      begin
+        10.times { assert_equal expected, Phashion::Image.new(path).fingerprint }
+      ensure
+        running = false
+        spawner.join
+      end
+    end
+  end
+
+  def test_fingerprint_does_not_leak_on_truncated_png
+    skip unless File.exist?('/proc/self/status')
+
+    path = File.dirname(__FILE__) + '/png/truncated.png'
+    5.times { assert_raises(RuntimeError) { Phashion::Image.new(path).fingerprint } }
+    before = resident_memory_kb
+    100.times { assert_raises(RuntimeError) { Phashion::Image.new(path).fingerprint } }
+
+    assert_operator resident_memory_kb - before, :<, 20_000
+  end
+
   private
+
+  def with_jpeg_without_image_data
+    jpeg = File.binread(File.dirname(__FILE__) + '/jpg/Broccoli_Super_Food.jpg')
+
+    Tempfile.open(['no_image_data', '.jpg']) do |file|
+      file.binmode
+      file.write(jpeg[0...jpeg.index("\xFF\xDA".b)] + "\xFF\xD9".b)
+      file.flush
+
+      yield Phashion::Image.new(file.path)
+    end
+  end
+
+  def resident_memory_kb
+    File.read('/proc/self/status')[/VmRSS:\s+(\d+)/, 1].to_i
+  end
 
   def assert_duplicate(a, b)
     assert a.duplicate?(b), "#{a.filename} not dupe of #{b.filename}"
