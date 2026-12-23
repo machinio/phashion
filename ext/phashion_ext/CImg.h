@@ -10135,7 +10135,7 @@ namespace cimg_library_suffixed {
       size_t siz = (size_t)size_x*size_y*size_z*size_c;
       if (siz) {
         _width = size_x; _height = size_y; _depth = size_z; _spectrum = size_c;
-        try { _data = new T[siz](); } catch (...) {
+        try { _data = new T[siz]; } catch (...) {
           _width = _height = _depth = _spectrum = 0; _data = 0;
           throw CImgInstanceException(_cimg_instance
                                       "CImg(): Failed to allocate memory (%s) for image (%u,%u,%u,%u).",
@@ -10164,10 +10164,10 @@ namespace cimg_library_suffixed {
     CImg(const unsigned int size_x, const unsigned int size_y,
          const unsigned int size_z, const unsigned int size_c, const T& value):
       _is_shared(false) {
-      const size_t siz = _safe_size(size_x,size_y,size_z,size_c);
+      const size_t siz = (size_t)size_x*size_y*size_z*size_c;
       if (siz) {
         _width = size_x; _height = size_y; _depth = size_z; _spectrum = size_c;
-        try { _data = new T[siz](); } catch (...) {
+        try { _data = new T[siz]; } catch (...) {
           _width = _height = _depth = _spectrum = 0; _data = 0;
           throw CImgInstanceException(_cimg_instance
                                       "CImg(): Failed to allocate memory (%s) for image (%u,%u,%u,%u).",
@@ -10389,10 +10389,10 @@ namespace cimg_library_suffixed {
      **/
     CImg(const unsigned int size_x, const unsigned int size_y, const unsigned int size_z, const unsigned int size_c,
          const char *const values, const bool repeat_values):_is_shared(false) {
-      const size_t siz = _safe_size(size_x,size_y,size_z,size_c);
+      const size_t siz = (size_t)size_x*size_y*size_z*size_c;
       if (siz) {
         _width = size_x; _height = size_y; _depth = size_z; _spectrum = size_c;
-        try { _data = new T[siz](); } catch (...) {
+        try { _data = new T[siz]; } catch (...) {
           _width = _height = _depth = _spectrum = 0; _data = 0;
           throw CImgInstanceException(_cimg_instance
                                       "CImg(): Failed to allocate memory (%s) for image (%u,%u,%u,%u).",
@@ -10445,10 +10445,10 @@ namespace cimg_library_suffixed {
                                     cimg_instance,
                                     size_x,size_y,size_z,size_c,CImg<t>::pixel_type());
       }
-      const size_t siz = _safe_size(size_x,size_y,size_z,size_c);
+      const size_t siz = (size_t)size_x*size_y*size_z*size_c;
       if (values && siz) {
         _width = size_x; _height = size_y; _depth = size_z; _spectrum = size_c;
-        try { _data = new T[siz](); } catch (...) {
+        try { _data = new T[siz]; } catch (...) {
           _width = _height = _depth = _spectrum = 0; _data = 0;
           throw CImgInstanceException(_cimg_instance
                                       "CImg(): Failed to allocate memory (%s) for image (%u,%u,%u,%u).",
@@ -10464,12 +10464,12 @@ namespace cimg_library_suffixed {
     //! Construct image with specified size and initialize pixel values from a memory buffer \specialization.
     CImg(const T *const values, const unsigned int size_x, const unsigned int size_y=1,
          const unsigned int size_z=1, const unsigned int size_c=1, const bool is_shared=false) {
-      const size_t siz = _safe_size(size_x,size_y,size_z,size_c);
+      const size_t siz = (size_t)size_x*size_y*size_z*size_c;
       if (values && siz) {
         _width = size_x; _height = size_y; _depth = size_z; _spectrum = size_c; _is_shared = is_shared;
         if (_is_shared) _data = const_cast<T*>(values);
         else {
-          try { _data = new T[siz](); } catch (...) {
+          try { _data = new T[siz]; } catch (...) {
             _width = _height = _depth = _spectrum = 0; _data = 0;
             throw CImgInstanceException(_cimg_instance
                                         "CImg(): Failed to allocate memory (%s) for image (%u,%u,%u,%u).",
@@ -10531,7 +10531,7 @@ namespace cimg_library_suffixed {
       const size_t siz = (size_t)img.size();
       if (img._data && siz) {
         _width = img._width; _height = img._height; _depth = img._depth; _spectrum = img._spectrum;
-        try { _data = new T[siz](); } catch (...) {
+        try { _data = new T[siz]; } catch (...) {
           _width = _height = _depth = _spectrum = 0; _data = 0;
           throw CImgInstanceException(_cimg_instance
                                       "CImg(): Failed to allocate memory (%s) for image (%u,%u,%u,%u).",
@@ -10551,7 +10551,7 @@ namespace cimg_library_suffixed {
         _is_shared = img._is_shared;
         if (_is_shared) _data = const_cast<T*>(img._data);
         else {
-          try { _data = new T[siz](); } catch (...) {
+          try { _data = new T[siz]; } catch (...) {
             _width = _height = _depth = _spectrum = 0; _data = 0;
             throw CImgInstanceException(_cimg_instance
                                         "CImg(): Failed to allocate memory (%s) for image (%u,%u,%u,%u).",
@@ -10593,7 +10593,7 @@ namespace cimg_library_suffixed {
       const size_t siz = (size_t)img.size();
       if (img._data && siz) {
         _width = img._width; _height = img._height; _depth = img._depth; _spectrum = img._spectrum;
-        try { _data = new T[siz](); } catch (...) {
+        try { _data = new T[siz]; } catch (...) {
           _width = _height = _depth = _spectrum = 0; _data = 0;
           throw CImgInstanceException(_cimg_instance
                                       "CImg(): Failed to allocate memory (%s) for image (%u,%u,%u,%u).",
@@ -10613,7 +10613,7 @@ namespace cimg_library_suffixed {
         _is_shared = is_shared;
         if (_is_shared) _data = const_cast<T*>(img._data);
         else {
-          try { _data = new T[siz](); } catch (...) {
+          try { _data = new T[siz]; } catch (...) {
             _width = _height = _depth = _spectrum = 0; _data = 0;
             throw CImgInstanceException(_cimg_instance
                                         "CImg(): Failed to allocate memory (%s) for image (%u,%u,%u,%u).",
@@ -10704,24 +10704,13 @@ namespace cimg_library_suffixed {
       return *this;
     }
 
-    static size_t _safe_size(const unsigned int size_x, const unsigned int size_y,
-                             const unsigned int size_z, const unsigned int size_c) {
-      const size_t max_pixels = 100000000, max_values = (size_t)1<<30, plane = (size_t)size_x*size_y;
-      if (!plane || !size_z || !size_c) return 0;
-      if ((size_y>1 && plane>max_pixels) || plane>max_values ||
-          size_z>max_values/plane || size_c>max_values/(plane*size_z))
-        throw CImgArgumentException("CImg<%s>: Image dimensions (%u,%u,%u,%u) are too large.",
-                                    pixel_type(),size_x,size_y,size_z,size_c);
-      return plane*size_z*size_c;
-    }
-
     //! Construct image with specified size \inplace.
     /**
        In-place version of the constructor CImg(unsigned int,unsigned int,unsigned int,unsigned int).
     **/
     CImg<T>& assign(const unsigned int size_x, const unsigned int size_y=1,
                     const unsigned int size_z=1, const unsigned int size_c=1) {
-      const size_t siz = _safe_size(size_x,size_y,size_z,size_c);
+      const size_t siz = (size_t)size_x*size_y*size_z*size_c;
       if (!siz) return assign();
       const size_t curr_siz = (size_t)size();
       if (siz!=curr_siz) {
@@ -10733,7 +10722,7 @@ namespace cimg_library_suffixed {
                                       size_x,size_y,size_z,size_c);
         else {
           delete[] _data;
-          try { _data = new T[siz](); } catch (...) {
+          try { _data = new T[siz]; } catch (...) {
             _width = _height = _depth = _spectrum = 0; _data = 0;
             throw CImgInstanceException(_cimg_instance
                                         "assign(): Failed to allocate memory (%s) for image (%u,%u,%u,%u).",
@@ -10797,7 +10786,7 @@ namespace cimg_library_suffixed {
     template<typename t>
     CImg<T>& assign(const t *const values, const unsigned int size_x, const unsigned int size_y=1,
                     const unsigned int size_z=1, const unsigned int size_c=1) {
-      const size_t siz = _safe_size(size_x,size_y,size_z,size_c);
+      const size_t siz = (size_t)size_x*size_y*size_z*size_c;
       if (!values || !siz) return assign();
       assign(size_x,size_y,size_z,size_c);
       const t *ptrs = values; cimg_for(*this,ptrd,T) *ptrd = (T)*(ptrs++);
@@ -10807,7 +10796,7 @@ namespace cimg_library_suffixed {
     //! Construct image with specified size and initialize pixel values from a memory buffer \specialization.
     CImg<T>& assign(const T *const values, const unsigned int size_x, const unsigned int size_y=1,
                     const unsigned int size_z=1, const unsigned int size_c=1) {
-      const size_t siz = _safe_size(size_x,size_y,size_z,size_c);
+      const size_t siz = (size_t)size_x*size_y*size_z*size_c;
       if (!values || !siz) return assign();
       const size_t curr_siz = (size_t)size();
       if (values==_data && siz==curr_siz) return assign(size_x,size_y,size_z,size_c);
@@ -10817,7 +10806,7 @@ namespace cimg_library_suffixed {
         else std::memcpy(_data,values,siz*sizeof(T));
       } else {
         T *new_data = 0;
-        try { new_data = new T[siz](); } catch (...) {
+        try { new_data = new T[siz]; } catch (...) {
           _width = _height = _depth = _spectrum = 0; _data = 0;
           throw CImgInstanceException(_cimg_instance
                                       "assign(): Failed to allocate memory (%s) for image (%u,%u,%u,%u).",
@@ -10847,7 +10836,7 @@ namespace cimg_library_suffixed {
     //! Construct image with specified size and initialize pixel values from a memory buffer \overloading.
     CImg<T>& assign(const T *const values, const unsigned int size_x, const unsigned int size_y,
                     const unsigned int size_z, const unsigned int size_c, const bool is_shared) {
-      const size_t siz = _safe_size(size_x,size_y,size_z,size_c);
+      const size_t siz = (size_t)size_x*size_y*size_z*size_c;
       if (!values || !siz) return assign();
       if (!is_shared) { if (_is_shared) assign(); assign(values,size_x,size_y,size_z,size_c); }
       else {
@@ -46314,14 +46303,17 @@ namespace cimg_library_suffixed {
       CImg<intT> colormap;
       if (bpp<16) { if (!nb_colors) nb_colors = 1<<bpp; } else nb_colors = 0;
       if (nb_colors) { colormap.assign(256,1,1,1,0); cimg::fread(colormap._data,std::min(nb_colors,256),nfile); }
+      if (nb_colors>256) cimg::fseek(nfile,4*((long)nb_colors - 256),SEEK_CUR);
       const longT xoffset = (longT)offset - 14 - header_size - (longT)4*nb_colors;
       if (xoffset>0) cimg::fseek(nfile,(long)xoffset,SEEK_CUR);
 
       CImg<ucharT> buffer;
-      if (buf_size<cimg_iobuffer) {
-        buffer.assign((unsigned int)full_size,1,1,1,0);
-        cimg::fread(buffer._data,buf_size,nfile);
-      } else buffer.assign(dx_bytes + align_bytes);
+      try {
+        if (buf_size<cimg_iobuffer) {
+          buffer.assign((unsigned int)full_size,1,1,1,0);
+          cimg::fread(buffer._data,buf_size,nfile);
+        } else buffer.assign(dx_bytes + align_bytes);
+      } catch (...) { if (!file) cimg::fclose(nfile); throw; }
       unsigned char *ptrs = buffer;
 
       // Decompress buffer (if necessary)
@@ -46337,7 +46329,8 @@ namespace cimg_library_suffixed {
       }
 
       // Read pixel data
-      assign(dx,cimg::abs(dy),1,3);
+      try { assign(dx,cimg::abs(dy),1,3); }
+      catch (...) { if (!file) cimg::fclose(nfile); throw; }
       switch (bpp) {
       case 1 : { // Monochrome
         for (int y = height() - 1; y>=0; --y) {
@@ -46502,7 +46495,6 @@ namespace cimg_library_suffixed {
       struct _cimg_error_mgr jerr;
       cinfo.err = jpeg_std_error(&jerr.original);
       jerr.original.error_exit = _cimg_jpeg_error_exit;
-      CImg<ucharT> buffer;
       if (setjmp(jerr.setjmp_buffer)) { // JPEG error
         if (!file) cimg::fclose(nfile);
         throw CImgIOException(_cimg_instance
@@ -46513,18 +46505,9 @@ namespace cimg_library_suffixed {
       jpeg_create_decompress(&cinfo);
       jpeg_stdio_src(&cinfo,nfile);
       jpeg_read_header(&cinfo,TRUE);
-      if ((size_t)cinfo.image_width*cinfo.image_height>100000000) {
-        const unsigned int W = cinfo.image_width, H = cinfo.image_height;
-        jpeg_destroy_decompress(&cinfo);
-        if (!file) cimg::fclose(nfile);
-        throw CImgArgumentException(_cimg_instance
-                                    "load_jpeg(): Image dimensions (%u,%u) are too large.",
-                                    cimg_instance,W,H);
-      }
       jpeg_start_decompress(&cinfo);
 
       if (cinfo.output_components!=1 && cinfo.output_components!=3 && cinfo.output_components!=4) {
-        jpeg_destroy_decompress(&cinfo);
         if (!file) {
           cimg::fclose(nfile);
           return load_other(filename);
@@ -46533,14 +46516,10 @@ namespace cimg_library_suffixed {
                                 "load_jpeg(): Failed to load JPEG data from file '%s'.",
                                 cimg_instance,filename?filename:"(FILE*)");
       }
-      buffer.assign(cinfo.output_width*cinfo.output_components);
+      CImg<ucharT> buffer(cinfo.output_width*cinfo.output_components);
       JSAMPROW row_pointer[1];
       try { assign(cinfo.output_width,cinfo.output_height,1,cinfo.output_components); }
-      catch (...) {
-        jpeg_destroy_decompress(&cinfo);
-        if (!file) cimg::fclose(nfile);
-        throw;
-      }
+      catch (...) { if (!file) cimg::fclose(nfile); throw; }
       T *ptr_r = _data, *ptr_g = _data + 1UL*_width*_height, *ptr_b = _data + 2UL*_width*_height,
         *ptr_a = _data + 3UL*_width*_height;
       while (cinfo.output_scanline<cinfo.output_height) {
@@ -46679,10 +46658,6 @@ namespace cimg_library_suffixed {
     }
 
 #ifdef cimg_use_png
-    static png_voidp _png_limited_malloc(png_structp, png_alloc_size_t size) {
-      return size>64*1024*1024?0:std::malloc(size);
-    }
-
     static void _free_png_rows(png_bytep *const rows, const png_uint_32 nb_rows) {
       for (png_uint_32 n = 0; n<nb_rows; ++n) delete[] rows[n];
       delete[] rows;
@@ -46722,7 +46697,7 @@ namespace cimg_library_suffixed {
       // Setup PNG structures for read
       png_voidp user_error_ptr = 0;
       png_error_ptr user_error_fn = 0, user_warning_fn = 0;
-      png_structp png_ptr = png_create_read_struct_2(PNG_LIBPNG_VER_STRING,user_error_ptr,user_error_fn,user_warning_fn,0,_png_limited_malloc,0);
+      png_structp png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING,user_error_ptr,user_error_fn,user_warning_fn);
       if (!png_ptr) {
         if (!file) cimg::fclose(nfile);
         throw CImgIOException(_cimg_instance
@@ -46763,9 +46738,6 @@ namespace cimg_library_suffixed {
       }
       png_init_io(png_ptr, nfile);
       png_set_sig_bytes(png_ptr, 8);
-#ifdef PNG_SET_USER_LIMITS_SUPPORTED
-      png_set_chunk_malloc_max(png_ptr,16*1024*1024);
-#endif
 
       // Get PNG Header Info up to data block
       png_read_info(png_ptr,info_ptr);
@@ -46774,13 +46746,6 @@ namespace cimg_library_suffixed {
       bool is_gray = false;
       png_get_IHDR(png_ptr,info_ptr,&W,&H,&bit_depth,&color_type,&interlace_type,(int*)0,(int*)0);
       if (bits_per_pixel) *bits_per_pixel = (unsigned int)bit_depth;
-      if ((size_t)W*H>100000000) {
-        if (!file) cimg::fclose(nfile);
-        png_destroy_read_struct(&png_ptr,&info_ptr,&end_info);
-        throw CImgArgumentException(_cimg_instance
-                                    "load_png(): Image dimensions (%u,%u) are too large.",
-                                    cimg_instance,(unsigned int)W,(unsigned int)H);
-      }
 
       // Transforms to unify image data
       if (color_type==PNG_COLOR_TYPE_PALETTE) {

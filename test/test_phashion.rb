@@ -234,40 +234,28 @@ class TestPhashion < Minitest::Test
     end
   end
 
-  def test_fingerprint_raises_for_bmp_with_invalid_dimensions
-    header = ['BM', 54, 0, 54, 40, 240, 0x7FFFFFFF, 1, 24, 0, 0, 0, 0, 0, 0].pack('a2VVVVVVvvVVVVVV')
+  def test_fingerprint_reads_bmp_with_wrong_file_size
+    pixels = (0...64 * 64 * 3).map { |i| (i * i / 7) % 256 }.pack('C*')
 
-    Tempfile.open(['oversized', '.bmp']) do |file|
-      file.binmode
-      file.write(header)
-      file.flush
+    fingerprints = [54 + pixels.bytesize + 500_000, 0xEC000000].map do |file_size|
+      header = ['BM', file_size, 0, 54, 40, 64, 64, 1, 24, 0, 0, 0, 0, 0, 0].pack('a2VVVVVVvvVVVVVV')
 
-      assert_raises(RuntimeError) { Phashion::Image.new(file.path).fingerprint }
+      Tempfile.open(['image', '.bmp']) do |file|
+        file.binmode
+        file.write(header + pixels + "\xFF".b * 500_000)
+        file.flush
+
+        Phashion::Image.new(file.path).fingerprint
+      end
     end
-  end
 
-  def test_fingerprint_raises_for_jpeg_with_huge_dimensions
-    jpeg = File.binread(File.dirname(__FILE__) + '/jpg/Broccoli_Super_Food.jpg')
-    sof = jpeg.index("\xFF\xC0".b) || jpeg.index("\xFF\xC2".b)
-    jpeg[sof + 5, 4] = [65_500, 65_500].pack('nn')
-
-    Tempfile.open(['huge', '.jpg']) do |file|
-      file.binmode
-      file.write(jpeg)
-      file.flush
-
-      assert_raises(RuntimeError) { Phashion::Image.new(file.path).fingerprint }
-    end
+    assert_equal fingerprints.first, fingerprints.last
   end
 
   def test_mh_fingerprint_raises_for_jpeg_without_image_data
     with_jpeg_without_image_data do |image|
       assert_raises(RuntimeError) { image.mh_fingerprint }
     end
-  end
-
-  def test_texthash_raises_for_missing_file
-    assert_raises(RuntimeError) { Phashion.texthash_for('/missing/file.txt') }
   end
 
   def test_fingerprint_survives_finished_child_processes

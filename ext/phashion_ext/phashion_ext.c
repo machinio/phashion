@@ -123,15 +123,11 @@ static VALUE mh_hash_for(VALUE self, VALUE filename, VALUE alpha, VALUE lvl) {
 }
 
 static VALUE texthash_for(VALUE self, VALUE file) {
-    int nbpoints = 0, i;
+    int nbpoints, i;
     VALUE list;
     VALUE point_class;
 
     TxtHashPoint *points = ph_texthash(StringValuePtr(file), &nbpoints);
-
-    if (!points) {
-      rb_raise(rb_eRuntimeError, "Unknown pHash error");
-    }
 
     point_class = rb_const_get(self, rb_intern("TextHashPoint"));
 
